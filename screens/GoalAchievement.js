@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import api, { getErrorMessage } from "../services/api";
@@ -27,6 +27,9 @@ const GoalAchievement = ({ navigation }) => {
   }, [loggedIn, showError]);
   useFocusEffect(loadGoals);
 
+  // Unfinished goals first
+  const sortedGoals = goals && [...goals].sort((a, b) => a.isAchieved - b.isAchieved);
+
   const addGoal = async () => {
     setSaving(true);
     setError("");
@@ -38,6 +41,18 @@ const GoalAchievement = ({ navigation }) => {
       showError(requestError);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const toggleGoal = async ({ _id, isAchieved }) => {
+    const mark = (value) => setGoals((current) => current.map((item) => (item._id === _id ? { ...item, isAchieved: value } : item)));
+    mark(!isAchieved); // show it straight away, and undo it if saving fails
+    setError("");
+    try {
+      await api.patch(`/goals/${_id}`, { isAchieved: !isAchieved });
+    } catch (requestError) {
+      mark(isAchieved);
+      showError(requestError);
     }
   };
 
@@ -73,13 +88,25 @@ const GoalAchievement = ({ navigation }) => {
         <EmptyState icon="bullseye-arrow" title="No goals yet" message="A clear target makes it easier to keep going. Add your first one above." />
       ) : (
         <Card style={[listCard, { marginTop: spacing.sm }]}>
-          {goals.map((item, index) => (
+          {sortedGoals.map((item, index) => (
             <View key={item._id} style={[styles.row, index > 0 && styles.rowBorder]}>
-              <MaterialCommunityIcons name={item.isAchieved ? "trophy" : "bullseye-arrow"} size={24} color={item.isAchieved ? colors.success : colors.accent} />
-              <View style={styles.flex}>
-                <Text style={[type.label, { fontSize: 16 }]}>{item.goal}</Text>
-                <Text style={type.muted}>{item.isAchieved ? "Achieved" : "In progress"}</Text>
-              </View>
+              <Pressable
+                onPress={() => toggleGoal(item)}
+                accessibilityRole="checkbox"
+                accessibilityLabel={item.goal}
+                accessibilityState={{ checked: item.isAchieved }}
+                style={styles.goal}
+              >
+                <MaterialCommunityIcons
+                  name={item.isAchieved ? "check-circle" : "checkbox-blank-circle-outline"}
+                  size={26}
+                  color={item.isAchieved ? colors.success : colors.textMuted}
+                />
+                <View style={styles.flex}>
+                  <Text style={[type.label, { fontSize: 16 }]}>{item.goal}</Text>
+                  <Text style={type.muted}>{item.isAchieved ? "Achieved" : "Tap when you reach it"}</Text>
+                </View>
+              </Pressable>
               <IconButton icon="trash-can-outline" label={`Delete goal: ${item.goal}`} onPress={() => deleteGoal(item._id)} />
             </View>
           ))}
@@ -91,7 +118,8 @@ const GoalAchievement = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.lg, paddingLeft: spacing.lg, paddingRight: spacing.xs, paddingVertical: spacing.md },
+  row: { flexDirection: "row", alignItems: "center", paddingRight: spacing.xs },
+  goal: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.lg, paddingLeft: spacing.lg, paddingVertical: spacing.md },
   rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 });
 

@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 process.env.MONGODB_URI = "mongodb://unused.invalid";
 process.env.JWT_SECRET = "test-secret-that-is-at-least-32-characters";
 
+const bcrypt = require("bcryptjs");
 const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 const request = require("supertest");
@@ -12,6 +13,7 @@ const { MongoMemoryServer } = require("mongodb-memory-server");
 const app = require("../src/app");
 const User = require("../src/models/User");
 const CustomPlan = require("../src/models/CustomPlan");
+const Workout = require("../src/models/Workout");
 
 const profile = { name: "Ali", password: "password123", age: "23", weight: "72", gender: "Male" };
 const exercise = { id: "10", name: "JUMPING JACKS", image: "https://example.com/a.gif", sets: 12 };
@@ -20,20 +22,21 @@ let mongo;
 before(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
-  await Promise.all([User.init(), CustomPlan.init()]);
+  await Promise.all([User.init(), CustomPlan.init(), Workout.init()]);
 });
 after(async () => {
   await mongoose.disconnect();
   await mongo?.stop();
 });
-beforeEach(() => Promise.all([User.deleteMany(), CustomPlan.deleteMany()]));
+beforeEach(() => Promise.all([User.deleteMany(), CustomPlan.deleteMany(), Workout.deleteMany()]));
 
 const register = (email, extra) => request(app).post("/auth/register").send({ ...profile, email, ...extra });
 const login = (email, password = profile.password) => request(app).post("/auth/login").send({ email, password });
 const as = (token) => (method, path) => request(app)[method](path).set("Authorization", `Bearer ${token}`);
+// Skips the auth routes, which allow only 30 requests in 15 minutes
 const newUser = async (email) => {
-  await register(email).expect(201);
-  return as((await login(email).expect(200)).body.token);
+  const user = await User.create({ ...profile, email, password: await bcrypt.hash(profile.password, 4) });
+  return as(jwt.sign({}, process.env.JWT_SECRET, { subject: user.id }));
 };
 
 test("signup succeeds and never returns the password", async () => {
@@ -59,7 +62,7 @@ test("login rejects wrong passwords and query injection", async () => {
 });
 
 test("private routes need a valid token", async () => {
-  for (const path of ["/me", "/custom-plans", "/goals", "/achievements", "/analytics/performance"]) {
+  for (const path of ["/me", "/custom-plans", "/goals", "/achievements", "/workouts"]) {
     await request(app).get(path).expect(401);
     await as("forged")("get", path).expect(401);
   }
@@ -105,10 +108,55 @@ test("achievements are saved", async () => {
   assert.deepEqual((await api("delete", "/achievements/First%20workout")).body.achievements, []);
 });
 
-test("analytics uses the last month of saved workouts", async () => {
+test("goals can be marked achieved and undone, only by their owner", async () => {
+  const [a, b] = [await newUser("a@example.com"), await newUser("b@example.com")];
+  const path = `/goals/${(await a("post", "/goals").send({ goal: "Run 5km" })).body.data._id}`;
+  await b("patch", path).send({ isAchieved: true }).expect(404);
+  await a("patch", path).send({ isAchieved: "yes" }).expect(400);
+  await a("patch", "/goals/not-an-id").send({ isAchieved: true }).expect(400);
+  assert.equal((await a("patch", path).send({ isAchieved: true }).expect(200)).body.data.isAchieved, true);
+  assert.equal((await a("get", "/goals")).body.goals[0].isAchieved, true);
+  assert.equal((await a("patch", path).send({ isAchieved: false }).expect(200)).body.data.isAchieved, false);
+});
+
+const workout = { clientId: "w1", name: "FULL BODY", exercises: ["JUMPING JACKS", "PLANK"], durationSeconds: 1800 };
+
+test("workouts are saved with calories based on the user's weight", async () => {
+  const [a, b] = [await newUser("a@example.com"), await newUser("b@example.com")];
+  const { body } = await a("post", "/workouts").send({ ...workout, calories: 99999 }).expect(201);
+  assert.equal(body.data.calories, 155); // 4.3 x 72 kg x 0.5 h
+  const { data } = (await a("get", "/workouts").expect(200)).body;
+  assert.equal(data.length, 1);
+  assert.deepEqual(data[0].exercises, workout.exercises);
+  assert.equal((await b("get", "/workouts")).body.data.length, 0);
+});
+
+test("retrying a workout save does not store it twice", async () => {
+  const [a, b] = [await newUser("a@example.com"), await newUser("b@example.com")];
+  const first = await a("post", "/workouts").send(workout).expect(201);
+  const retry = await a("post", "/workouts").send(workout).expect(200);
+  assert.equal(retry.body.data.id, first.body.data.id);
+  await b("post", "/workouts").send(workout).expect(201);
+  assert.equal((await a("get", "/workouts")).body.data.length, 1);
+});
+
+test("workouts reject bad input and list the last year, newest first", async () => {
   const api = await newUser("a@example.com");
-  await User.updateOne({}, { workouts: [{ duration: 20, caloriesBurned: 100 }, { duration: 40, date: new Date("2020-01-01") }] });
-  const { body } = await api("get", "/analytics/performance").expect(200);
-  assert.equal(body.averageDuration, 30);
-  assert.deepEqual(body.monthlyProgress.map((p) => p.value), [100]);
+  await api("post", "/workouts").send({ ...workout, exercises: [] }).expect(400);
+  await api("post", "/workouts").send({ ...workout, durationSeconds: 999999 }).expect(400);
+  await api("post", "/workouts").send({ ...workout, clientId: "old" });
+  await api("post", "/workouts").send({ ...workout, clientId: "week" });
+  await api("post", "/workouts").send({ ...workout, clientId: "now", name: "NOW" });
+  await Workout.updateOne({ clientId: "old" }, { date: new Date("2020-01-01") });
+  await Workout.updateOne({ clientId: "week" }, { date: new Date(Date.now() - 7 * 86400000) });
+  const { data } = (await api("get", "/workouts")).body;
+  assert.deepEqual(data.map((w) => w.name), ["NOW", "FULL BODY"]);
+});
+
+// Keep last: it uses up the limit for this test run
+test("repeated login attempts are blocked", async () => {
+  let response;
+  for (let i = 0; i < 31; i += 1) response = await login("nobody@example.com");
+  assert.equal(response.status, 429);
+  assert.match(response.body.message, /15 minutes/);
 });

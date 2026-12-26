@@ -36,7 +36,15 @@ const customPlan = z.object({
   }, "Exercise is required."),
 });
 
+const workout = z.object({
+  clientId: text("Workout ID", 60),
+  name: text("Workout name", 100),
+  exercises: z.array(text("Exercise name", 100), "Exercises are required.").min(1, "Complete at least one exercise.").max(100, "Too many exercises."),
+  durationSeconds: z.number("Duration is required.").int("Invalid duration.").min(1, "Invalid duration.").max(5 * 60 * 60, "Workouts can be up to 5 hours long."),
+});
+
 const goal = z.object({ goal: text("Goal", 200) });
+const goalStatus = z.object({ isAchieved: z.boolean("isAchieved must be true or false.") });
 const achievement = z.object({ achievement: text("Achievement", 200) });
 
-module.exports = { register, login, updateProfile, customPlan, goal, achievement };
+module.exports = { register, login, updateProfile, customPlan, workout, goal, goalStatus, achievement };

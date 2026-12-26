@@ -1,22 +1,14 @@
-import React, { useContext } from "react";
+import React from "react";
 import { ImageBackground, ScrollView, StyleSheet, Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FitnessItems } from "../Context";
 import { Button, ExerciseImage } from "../components/ui";
 import { colors, radius, spacing, type } from "../theme";
 import { plural, sentenceCase } from "../utils/format";
 
 const WorkoutScreen = ({ navigation, route }) => {
   const { name = "My plan", image, exercises } = route.params;
-  const { completed, setCompleted } = useContext(FitnessItems);
   const insets = useSafeAreaInsets();
-
-  const start = () => {
-    setCompleted([]);
-    navigation.navigate("Fit", { exercises });
-  };
 
   return (
     <View style={styles.screen}>
@@ -34,14 +26,11 @@ const WorkoutScreen = ({ navigation, route }) => {
               <Text style={[type.label, { fontSize: 16 }]}>{sentenceCase(item.name)}</Text>
               <Text style={type.muted}>× {item.sets}</Text>
             </View>
-            {completed.includes(item.name) ? (
-              <MaterialCommunityIcons name="check-circle" size={24} color={colors.success} accessibilityLabel="Completed" />
-            ) : null}
           </View>
         ))}
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
-        <Button title="Start workout" icon="play" onPress={start} />
+        <Button title="Start workout" icon="play" onPress={() => navigation.navigate("Fit", { name, exercises })} />
       </View>
     </View>
   );

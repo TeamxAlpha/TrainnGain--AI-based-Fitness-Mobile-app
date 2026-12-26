@@ -13,6 +13,19 @@ router.post("/", asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: user.goals.at(-1) });
 }));
 
+router.patch("/:goalId", asyncHandler(async (req, res) => {
+  const { isAchieved } = schemas.goalStatus.parse(req.body);
+  const user = await User.findOneAndUpdate(
+    { _id: req.user._id, "goals._id": req.params.goalId },
+    { $set: { "goals.$.isAchieved": isAchieved } },
+    { returnDocument: "after" }
+  );
+  if (!user) {
+    return res.status(404).json({ success: false, message: "Goal not found." });
+  }
+  res.json({ success: true, data: user.goals.id(req.params.goalId) });
+}));
+
 router.delete("/:goalId", asyncHandler(async (req, res) => {
   await User.updateOne({ _id: req.user._id }, { $pull: { goals: { _id: req.params.goalId } } });
   res.json({ success: true });

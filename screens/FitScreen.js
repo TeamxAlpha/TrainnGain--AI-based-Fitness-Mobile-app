@@ -1,66 +1,51 @@
-import React, { useContext, useState } from "react";
+import React, { useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { FitnessItems } from "../Context";
-import { Button, Card, ExerciseImage, IconButton, Stat } from "../components/ui";
+import WorkoutSummary from "../components/WorkoutSummary";
+import { Button, ExerciseImage, IconButton } from "../components/ui";
 import { colors, radius, spacing, type } from "../theme";
 import { sentenceCase } from "../utils/format";
 
-// Rough estimates per exercise
-const MINUTES_PER_EXERCISE = 2.5;
-const CALORIES_PER_EXERCISE = 6.3;
+const MAX_SECONDS = 5 * 60 * 60; // the longest workout the server accepts
 
 const FitScreen = ({ navigation, route }) => {
-  const { exercises } = route.params;
+  const { name, exercises } = route.params;
+  const [startedAt] = useState(() => Date.now());
   const [index, setIndex] = useState(0);
-  const [finished, setFinished] = useState(false);
-  const { completed, setCompleted, setCalories, setMinutes, setWorkout } = useContext(FitnessItems);
+  const [doneIndexes, setDoneIndexes] = useState([]);
+  const [summary, setSummary] = useState(null);
   const current = exercises[index];
   const isLast = index + 1 >= exercises.length;
 
+  const finish = (indexes) =>
+    setSummary({
+      clientId: `${startedAt}-${Math.random().toString(36).slice(2, 10)}`,
+      name,
+      exercises: exercises.filter((_, i) => indexes.includes(i)).map((exercise) => exercise.name),
+      durationSeconds: Math.min(MAX_SECONDS, Math.max(1, Math.round((Date.now() - startedAt) / 1000))),
+    });
+
   const complete = () => {
-    setCompleted((names) => [...names, current.name]);
-    setWorkout((count) => count + 1);
-    setMinutes((total) => total + MINUTES_PER_EXERCISE);
-    setCalories((total) => total + CALORIES_PER_EXERCISE);
+    // Going back and pressing Done again must not count an exercise twice
+    const indexes = doneIndexes.includes(index) ? doneIndexes : [...doneIndexes, index];
+    setDoneIndexes(indexes);
     if (isLast) {
-      setFinished(true);
+      finish(indexes);
     } else {
       setIndex(index + 1);
       navigation.navigate("Rest", { next: exercises[index + 1] });
     }
   };
 
-  const skip = () => (isLast ? setFinished(true) : setIndex(index + 1));
+  const skip = () => (isLast ? finish(doneIndexes) : setIndex(index + 1));
 
   const quit = () =>
-    Alert.alert("End workout?", "You can start it again at any time.", [
+    Alert.alert("End workout?", doneIndexes.length ? "The exercises you finished will be saved." : "You can start it again at any time.", [
       { text: "Keep going", style: "cancel" },
-      { text: "End workout", style: "destructive", onPress: () => navigation.goBack() },
+      { text: "End workout", style: "destructive", onPress: () => (doneIndexes.length ? finish(doneIndexes) : navigation.goBack()) },
     ]);
 
-  if (finished) {
-    const count = completed.length;
-    const didAll = count >= exercises.length;
-    return (
-      <SafeAreaView style={styles.screen}>
-        <View style={styles.finished}>
-          <MaterialCommunityIcons name={didAll ? "trophy" : "flag-checkered"} size={72} color={colors.accent} />
-          <Text style={[type.display, styles.center]} accessibilityRole="header">{didAll ? "Workout complete" : "Workout ended"}</Text>
-          <Text style={[type.body, styles.muted, styles.center]}>
-            {didAll ? "You finished every exercise. Great work!" : `You finished ${count} of ${exercises.length} exercises.`}
-          </Text>
-          <Card style={styles.stats}>
-            <Stat value={count} label="Exercises" />
-            <Stat value={Math.round(count * MINUTES_PER_EXERCISE)} label="Est. minutes" />
-            <Stat value={Math.round(count * CALORIES_PER_EXERCISE)} label="Est. kcal" />
-          </Card>
-        </View>
-        <Button title="Done" onPress={() => navigation.popToTop()} style={styles.mainButton} />
-      </SafeAreaView>
-    );
-  }
+  if (summary) return <WorkoutSummary workout={summary} total={exercises.length} navigation={navigation} />;
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -94,7 +79,6 @@ const FitScreen = ({ navigation, route }) => {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: "center" },
-  muted: { color: colors.textMuted },
   screen: { flex: 1, backgroundColor: colors.background, paddingHorizontal: spacing.lg + 4, paddingBottom: spacing.sm },
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: -spacing.md },
   topBarSpace: { width: 48 },
@@ -106,8 +90,6 @@ const styles = StyleSheet.create({
   count: { ...type.display, fontSize: 64, lineHeight: 70, color: colors.accent },
   mainButton: { minHeight: 60 },
   secondary: { flexDirection: "row", gap: spacing.md, marginTop: spacing.md },
-  finished: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
-  stats: { flexDirection: "row", alignSelf: "stretch", marginTop: spacing.xl },
 });
 
 export default FitScreen;

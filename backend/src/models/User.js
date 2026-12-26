@@ -9,13 +9,6 @@ const userSchema = new mongoose.Schema(
     age: { type: Number, required: true },
     weight: { type: Number, required: true },
     gender: { type: String, required: true },
-    workouts: [
-      {
-        date: { type: Date, default: Date.now },
-        caloriesBurned: { type: Number, default: 0 },
-        duration: { type: Number, default: 0 }, // in minutes
-      },
-    ],
     goals: [
       {
         goal: { type: String, required: true },

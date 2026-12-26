@@ -17,7 +17,7 @@ app.use("/me", require("./routes/me"));
 app.use("/custom-plans", require("./routes/customPlans"));
 app.use("/goals", require("./routes/goals"));
 app.use("/achievements", require("./routes/achievements"));
-app.use("/analytics", require("./routes/analytics"));
+app.use("/workouts", require("./routes/workouts"));
 
 app.use(notFound);
 app.use(errorHandler);

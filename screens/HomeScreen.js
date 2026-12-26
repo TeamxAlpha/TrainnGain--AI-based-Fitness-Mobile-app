@@ -1,12 +1,12 @@
-import React, { useContext } from "react";
+import React from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
-import { FitnessItems } from "../Context";
 import { WorkoutCard } from "../components/FitnessCards";
 import { Button, Card, ListRow, Screen, SectionTitle, Stat, listCard } from "../components/ui";
 import fitness from "../data/fitness";
 import tips from "../data/tips";
-import useUser from "../hooks/useUser";
+import useWorkouts from "../hooks/useWorkouts";
 import { colors, spacing, type } from "../theme";
+import { getStreak, getWeekSummary } from "../utils/stats";
 
 const getGreeting = (hour) => {
   if (hour < 12) return "Good morning";
@@ -14,11 +14,11 @@ const getGreeting = (hour) => {
 };
 
 const HomeScreen = ({ navigation }) => {
-  const { calories, minutes, workout } = useContext(FitnessItems);
-  const { user } = useUser();
+  const { user, workouts } = useWorkouts();
 
   const now = new Date();
   const greeting = getGreeting(now.getHours());
+  const week = workouts && getWeekSummary(workouts, now);
   const firstName = user?.name.trim().split(/\s+/)[0];
 
   return (
@@ -33,7 +33,7 @@ const HomeScreen = ({ navigation }) => {
           <Image source={require("../assets/emblem.png")} style={styles.emblem} accessibilityIgnoresInvertColors />
           <View style={styles.flex}>
             <Text style={type.heading}>Make it yours</Text>
-            <Text style={type.muted}>Create a free account to build your own plan and set goals.</Text>
+            <Text style={type.muted}>Create a free account to build your own plan and track your workouts.</Text>
           </View>
           <View style={styles.welcomeButtons}>
             <Button title="Log in" variant="secondary" style={styles.flex} onPress={() => navigation.navigate("Login")} />
@@ -42,12 +42,16 @@ const HomeScreen = ({ navigation }) => {
         </Card>
       ) : null}
 
-      <SectionTitle>This session</SectionTitle>
-      <Card style={styles.stats}>
-        <Stat value={workout} label="Exercises" />
-        <Stat value={Math.round(minutes)} label="Est. minutes" />
-        <Stat value={Math.round(calories)} label="Est. kcal" />
-      </Card>
+      {user ? (
+        <>
+          <SectionTitle>This week</SectionTitle>
+          <Card style={styles.stats}>
+            <Stat value={week ? week.workouts : "–"} label="Workouts" />
+            <Stat value={week ? week.minutes : "–"} label="Minutes" />
+            <Stat value={week ? getStreak(workouts, now) : "–"} label="Day streak" />
+          </Card>
+        </>
+      ) : null}
 
       <SectionTitle>Tools</SectionTitle>
       <Card style={listCard}>
