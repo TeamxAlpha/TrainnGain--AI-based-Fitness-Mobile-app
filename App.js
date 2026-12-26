@@ -1,45 +1,27 @@
-import React, { useState, useEffect } from 'react';
-import { FitnessContext } from './Context';
-import StackNavigator from './StackNavigator';
-import { StatusBar } from 'expo-status-bar';
-import { Image, View, StyleSheet } from 'react-native';
+import React, { useEffect } from "react";
+import { useFonts } from "expo-font";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { BarlowCondensed_600SemiBold } from "@expo-google-fonts/barlow-condensed/600SemiBold";
+import { BarlowCondensed_700Bold } from "@expo-google-fonts/barlow-condensed/700Bold";
+import StackNavigator from "./StackNavigator";
+
+SplashScreen.preventAutoHideAsync();
 
 export default function App() {
-  const [loading, setLoading] = useState(true);
+  const [fontsLoaded, fontError] = useFonts({ BarlowCondensed_600SemiBold, BarlowCondensed_700Bold });
+  const ready = fontsLoaded || fontError;
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 1000);
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
 
-    return () => clearTimeout(timer);
-  }, []);
+  if (!ready) return null;
 
   return (
-    <FitnessContext>
-      <StatusBar style="light" backgroundColor='#000' />
-      {loading ? <LoadingScreen /> : <StackNavigator />}
-    </FitnessContext>
+    <>
+      <StatusBar style="light" />
+      <StackNavigator />
+    </>
   );
 }
-
-const LoadingScreen = () => {
-  return (
-    <View style={styles.container}>
-      <Image source='./assets/logo.png'style={styles.logo} />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'gray', 
-  },
-  logo: {
-    width: 250, 
-    height: 250,
-  },
-});

@@ -1,146 +1,98 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, StyleSheet, TouchableOpacity,ImageBackground } from 'react-native';
-import Icon from 'react-native-vector-icons/FontAwesome';
-// import { Ionicons } from '@expo/vector-icons';
-import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-// import { useNavigation } from '@react-navigation/native';
-import bg from '../assets/StartWorkoutbg.jpg';
+import React, { useCallback, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import api, { getErrorMessage } from "../services/api";
+import { Button, Card, EmptyState, ExerciseImage, IconButton, Loading, LoginPrompt, Notice, Screen, listCard } from "../components/ui";
+import useUser from "../hooks/useUser";
+import { colors, radius, spacing, type } from "../theme";
+import { sentenceCase } from "../utils/format";
 
+const StartWorkout = ({ navigation }) => {
+  const { user, refresh } = useUser();
+  const [plan, setPlan] = useState();
+  const [error, setError] = useState("");
 
-const StartWorkout = ({navigation}) => {
-  const [plan, setPlan] = useState([]);
-  const [email, setEmail] = useState('');
+  const showError = useCallback((requestError) => {
+    setError(getErrorMessage(requestError));
+    refresh(); // an expired login shows the login prompt
+  }, [refresh]);
 
-  useEffect(() => {
-    AsyncStorage.getItem('email')
-      .then(email => {
-        if (email) {
-          setEmail(email);
-          axios.get(`http://192.168.100.114:5001/custom-plans/${email}`) // Zohaib's 192.168.100.114  mushaaf 10.209.17.125
-            .then(response => {
-              if (response.data.success) {
-                const transformedData = response.data.data.map(item => ({
-                  id: item.exercise.id.toString(),
-                  image: item.exercise.image,
-                  name: item.exercise.name,
-                  sets: item.exercise.sets
-                }));
-                setPlan(transformedData);
-              } else if (response.data.data.length === 0) {
-                console.log('No custom plans found for this email.');
-              } else {
-                console.error('Error retrieving custom plans:', response.data.message);
-              }
-            })
-            .catch(error => {
-              console.error('Error retrieving custom plans:', error);
-            });
-        } else {
-          console.error('Email is null or undefined');
-        }
-      })
-      .catch(error => {
-        console.error('Error retrieving email from AsyncStorage:', error);
-      });
-  }, []);
-  console.log('Retrieving email from AsyncStorage...', email);
+  const loggedIn = Boolean(user);
+  const loadPlan = useCallback(() => {
+    if (!loggedIn) return;
+    setError("");
+    api.get("/custom-plans")
+      .then(({ data }) => setPlan(data.data.map(({ exercise }) => ({ ...exercise, id: String(exercise.id) }))))
+      .catch(showError);
+  }, [loggedIn, showError]);
+  useFocusEffect(loadPlan);
+
   const deleteExercise = async (exerciseId) => {
     try {
-      const updatedPlan = plan.filter((exercise) => exercise.id !== exerciseId);
-      setPlan(updatedPlan);
-
-      const response = await axios.delete(`http://0.0.0.0:5001/custom-plans/${exerciseId}`); //Zohaib's 192.168.137.1, Mahdi's 192.168.100.8
-      console.log('Exercise deleted from custom plan:', response.data);
-    } catch (error) {
-      console.error('Error deleting exercise from custom plan:', error);
+      await api.delete(`/custom-plans/${exerciseId}`);
+      setPlan((current) => current.filter((exercise) => exercise.id !== exerciseId));
+    } catch (requestError) {
+      showError(requestError);
     }
   };
 
-  const startWorkout = () => {
-    if (plan.length === 0) {
-      alert("Please add an exercise first.");
-    } else {
-      navigation.navigate('Workout', {
-        exercises: plan,
-      });
-    }
-  };
+  const addExercises = () => navigation.navigate("CustomWorkout");
+
+  if (user === null) return <Screen><LoginPrompt navigation={navigation} message="Your plan is saved to your account." /></Screen>;
+  if (!plan) {
+    return (
+      <Screen>
+        {error ? (
+          <EmptyState icon="wifi-alert" title="Couldn't load your plan" message={error} action={<Button title="Try again" onPress={loadPlan} />} />
+        ) : (
+          <Loading />
+        )}
+      </Screen>
+    );
+  }
+  if (plan.length === 0) {
+    return (
+      <Screen>
+        <EmptyState icon="clipboard-list-outline" title="Your plan is empty" message="Add the exercises you want, then start them here as one workout." action={<Button title="Add exercises" icon="plus" onPress={addExercises} />} />
+      </Screen>
+    );
+  }
 
   return (
-    
-    <View style={styles.container}>
-    <ImageBackground source={bg} style={styles.backgroundImage}></ImageBackground>
-      <Text style={styles.title}>Your Workout Plan</Text>
-      <FlatList
-        data={plan}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <View style={styles.exerciseContainer}>
-            <Text style={styles.exerciseName}>{item.name}</Text>
-            {/* <Text style={styles.setsText}>Sets: {item.sets}</Text> */}
-            <TouchableOpacity onPress={() => deleteExercise(item.id)} style={styles.deleteButton}>
-              <Icon name="trash" size={20} color="red" />
-            </TouchableOpacity>
-          </View>
-        )}
-      />
-      <TouchableOpacity onPress={() => startWorkout()} style={styles.startButton}>
-        <Text style={styles.startButtonText}>Start Workout</Text>
-      </TouchableOpacity>
-    </View>
+    <Screen
+      footer={
+        <View style={styles.buttons}>
+          <Button title="Add" icon="plus" variant="secondary" onPress={addExercises} />
+          <Button title="Start workout" icon="play" style={styles.flex} onPress={() => navigation.navigate("Workout", { exercises: plan })} />
+        </View>
+      }
+    >
+      {error ? <Notice>{error}</Notice> : null}
+      <Card style={listCard}>
+        {plan.map((exercise, index) => {
+          const name = sentenceCase(exercise.name);
+          return (
+            <View key={exercise.id} style={[styles.row, index > 0 && styles.rowBorder]}>
+              <ExerciseImage uri={exercise.image} style={styles.thumbnail} />
+              <View style={styles.flex}>
+                <Text style={[type.label, { fontSize: 16 }]}>{name}</Text>
+                <Text style={type.muted}>× {exercise.sets}</Text>
+              </View>
+              <IconButton icon="trash-can-outline" label={`Remove ${name}`} onPress={() => deleteExercise(exercise.id)} />
+            </View>
+          );
+        })}
+      </Card>
+    </Screen>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    backgroundColor: '#fff',
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 20,
-  },
-  backgroundImage: {
-    flex: 1,
-    resizeMode: 'cover',
-    justifyContent: 'cover',
-   
-  },
-  exerciseContainer: {
-    padding: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#ccc',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  exerciseName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  setsText: {
-    fontSize: 16,
-    color: 'black',
-  },
-  deleteButton: {
-    marginLeft: 10,
-  },
-  startButton: {
-    marginLeft: 10,
-    backgroundColor: '#007bff',
-    padding: 10,
-    borderRadius: 5,
-  },
-  startButtonText: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    textAlignVertical: 'center',
-  },
+  flex: { flex: 1 },
+  buttons: { flexDirection: "row", gap: spacing.md },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
+  rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  thumbnail: { width: 64, height: 64, borderRadius: radius.sm },
 });
 
 export default StartWorkout;

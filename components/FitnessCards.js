@@ -1,30 +1,44 @@
-import React from 'react';
-import { Image, Text, View, TouchableOpacity } from 'react-native';
-import fitness from '../data/fitness';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import React from "react";
+import { ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { useNavigation } from "@react-navigation/native";
+import fitness from "../data/fitness";
+import { colors, radius, spacing, type } from "../theme";
+import { plural, sentenceCase } from "../utils/format";
 
-const FitnessCards = () => {
-  const FitnessData = fitness;
+export const WorkoutCard = ({ workout, height = 150 }) => {
   const navigation = useNavigation();
-
+  const name = sentenceCase(workout.name);
+  const detail = plural(workout.exercises.length, "exercise");
   return (
-    <View style={{marginTop: 80, marginHorizontal: 20, marginBottom: 20}}>
-      {
-        FitnessData.map((item, id) => (
-          <TouchableOpacity onPress={() => navigation.navigate("Workout", {
-            image: item.image, 
-            exercises: item.exercises,
-            id: item.id
-          })} style={{alignItems: 'center', justifyContent: "center", marginTop: 10, marginBottom: 10}} key={id}>
-            <Image style={{ width: "100%", height: 120, borderRadius: 12 }} source={{uri: item.image}} />
-            <Text style={{position: "absolute", color: "white", fontSize: 16, fontWeight: "bold", left: 20, top: 20}}>{item.name}</Text>
-            <MaterialCommunityIcons name="lightning-bolt" size={30} color="#dfbe04" style={{position: "absolute", bottom: 15, left: 15}} />
-          </TouchableOpacity>
-        ))
-      }
-    </View>
-  )
-}
+    <Pressable
+      onPress={() => navigation.navigate("Workout", { name: workout.name, image: workout.image, exercises: workout.exercises })}
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${detail}`}
+      style={({ pressed }) => [styles.card, { height }, pressed && styles.pressed]}
+    >
+      <ImageBackground source={{ uri: workout.image }} style={styles.image} resizeMode="cover">
+        <LinearGradient colors={["transparent", "rgba(11,13,16,0.92)"]} locations={[0.15, 1]} style={StyleSheet.absoluteFill} />
+        <View style={styles.caption}>
+          <Text style={type.title}>{name}</Text>
+          <Text style={[type.muted, { color: colors.text }]}>{detail}</Text>
+        </View>
+      </ImageBackground>
+    </Pressable>
+  );
+};
 
-export default FitnessCards
+const FitnessCards = () => (
+  <View style={{ gap: spacing.md }}>
+    {fitness.map((workout) => <WorkoutCard key={workout.id} workout={workout} />)}
+  </View>
+);
+
+const styles = StyleSheet.create({
+  card: { borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.surfaceRaised },
+  pressed: { opacity: 0.8 },
+  image: { flex: 1, justifyContent: "flex-end" },
+  caption: { padding: spacing.lg },
+});
+
+export default FitnessCards;
