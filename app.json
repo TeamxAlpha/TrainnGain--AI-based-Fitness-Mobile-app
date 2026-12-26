@@ -1,28 +1,23 @@
 {
   "expo": {
-    "name": "TrainandGain-Fitness-App",
+    "name": "Train & Gain",
     "slug": "TrainandGain-Fitness-App",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
-    "assetBundlePatterns": ["**/*"],
+    "userInterfaceStyle": "dark",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
-      "supportsTablet": true,
-      "newArchEnabled": true
+      "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#0B0D10"
       },
-      "package": "com.mahdi114.TrainandGainFitnessApp",
-      "newArchEnabled": true
+      "package": "com.mahdi114.TrainandGainFitnessApp"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -35,12 +30,22 @@
           "microphonePermission": "Allow Train N Gain to access your microphone",
           "recordAudioAndroid": true
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 240,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B0D10"
+        }
       ]
     ],
     "extra": {
       "eas": {
         "projectId": "31df7454-81b4-463e-b10d-1d830e71d677"
       }
-    }
+    },
+    "backgroundColor": "#0B0D10"
   }
 }

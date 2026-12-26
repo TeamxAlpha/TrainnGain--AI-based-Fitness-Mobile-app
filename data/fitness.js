@@ -112,7 +112,7 @@ export default [
       {
         id: "74",
         image: "https://i.pinimg.com/originals/8c/53/27/8c532774e4e1c524576bf1fb829ad895.gif",
-        name: "DUMBELL CURL",
+        name: "DUMBBELL CURL",
         sets: 11,
 
       },

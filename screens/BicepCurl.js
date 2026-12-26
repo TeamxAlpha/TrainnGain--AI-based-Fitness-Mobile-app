@@ -1,67 +1,51 @@
-import { useState, useEffect } from "react";
-import { Button, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useState } from "react";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Button, EmptyState, Loading, Screen } from "../components/ui";
+import { colors, radius, spacing, type } from "../theme";
 
-export default function SimpleCamera() {
-  const [facing, setFacing] = useState("back");
+const BicepCurl = () => {
+  const [facing, setFacing] = useState("front");
   const [permission, requestPermission] = useCameraPermissions();
+  const insets = useSafeAreaInsets();
 
-  // if permissions are not loaded yet
-  if (!permission) {
-    return <View />;
-  }
+  if (!permission) return <Screen><Loading /></Screen>;
 
-  // if permission is not granted
   if (!permission.granted) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.message}>We need your permission to show the camera</Text>
-        <Button onPress={requestPermission} title="Grant Permission" />
-      </View>
+      <Screen>
+        <EmptyState
+          icon="camera-outline"
+          title="Camera access needed"
+          message="Prop up your phone and watch your form while you lift. Nothing is recorded."
+          action={
+            permission.canAskAgain ? (
+              <Button title="Allow camera" onPress={requestPermission} />
+            ) : (
+              <Button title="Open Settings" onPress={() => Linking.openSettings()} />
+            )
+          }
+        />
+      </Screen>
     );
-  }
-
-  function toggleCameraFacing() {
-    setFacing((current) => (current === "back" ? "front" : "back"));
   }
 
   return (
     <View style={styles.container}>
-      <CameraView style={styles.camera} facing={facing} />
-      <View style={styles.buttonContainer}>
-        <TouchableOpacity style={styles.button} onPress={toggleCameraFacing}>
-          <Text style={styles.text}>Flip Camera</Text>
-        </TouchableOpacity>
+      <CameraView style={StyleSheet.absoluteFill} facing={facing} />
+      <View style={[styles.panel, { marginBottom: Math.max(insets.bottom, spacing.lg) }]}>
+        <Text style={type.heading}>Bicep curl</Text>
+        <Text style={[type.muted, { color: colors.text }]}>Keep your elbow close to your side and lower the weight slowly. Rep counting isn&apos;t available yet.</Text>
+        <Button title="Flip camera" icon="camera-flip-outline" variant="secondary" onPress={() => setFacing(facing === "back" ? "front" : "back")} />
       </View>
     </View>
   );
-}
+};
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  message: {
-    textAlign: "center",
-    paddingBottom: 10,
-  },
-  camera: {
-    flex: 1,
-  },
-  buttonContainer: {
-    position: "absolute",
-    bottom: 40,
-    width: "100%",
-    flexDirection: "row",
-    justifyContent: "center",
-  },
-  button: {
-    backgroundColor: "#00000080",
-    padding: 10,
-    borderRadius: 8,
-  },
-  text: {
-    fontSize: 18,
-    color: "white",
-  },
+  container: { flex: 1, backgroundColor: colors.background, justifyContent: "flex-end" },
+  panel: { marginHorizontal: spacing.lg, padding: spacing.lg, gap: spacing.md, borderRadius: radius.lg, backgroundColor: "rgba(11,13,16,0.85)" },
 });
+
+export default BicepCurl;

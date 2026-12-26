@@ -1,98 +1,70 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Dimensions } from 'react-native';
-import { LineChart } from 'react-native-chart-kit';
-import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useCallback, useState } from "react";
+import { StyleSheet, Text, useWindowDimensions } from "react-native";
+import { LineChart } from "react-native-chart-kit";
+import { useFocusEffect } from "@react-navigation/native";
+import api, { getErrorMessage } from "../services/api";
+import { Button, Card, EmptyState, Loading, LoginPrompt, Screen } from "../components/ui";
+import useUser from "../hooks/useUser";
+import { colors, spacing, type } from "../theme";
 
-const PerformanceAnalytics = () => {
-  const [performanceData, setPerformanceData] = useState([]);
+const MAX_LABELS = 5;
 
-  useEffect(() => {
-    const fetchPerformanceData = async () => {
-      try {
-        // ✅ Get stored userId from AsyncStorage
-        const storedUserId = await AsyncStorage.getItem("userId");
+const PerformanceAnalytics = ({ navigation }) => {
+  const { user, refresh } = useUser();
+  const { width } = useWindowDimensions();
+  const [entries, setEntries] = useState();
+  const [error, setError] = useState("");
 
-        if (!storedUserId) {
-          console.warn("⚠️ No userId found in storage");
-          return;
-        }
+  const loggedIn = Boolean(user);
+  const load = useCallback(() => {
+    if (!loggedIn) return;
+    setError("");
+    api.get("/analytics/performance")
+      .then(({ data }) => setEntries(data.monthlyProgress))
+      .catch((requestError) => {
+        setError(getErrorMessage(requestError));
+        refresh(); // an expired login shows the login prompt
+      });
+  }, [loggedIn, refresh]);
+  useFocusEffect(load);
 
-        // ✅ Fetch performance data
-        const response = await axios.get(
-          `http://192.168.100.114:5001/performance-analytics/${storedUserId}`
-        );
+  if (user === null) return <Screen><LoginPrompt navigation={navigation} message="Your workout history is linked to your account." /></Screen>;
+  if (error) return <Screen><EmptyState icon="wifi-alert" title="Couldn't load your workouts" message={error} action={<Button title="Try again" onPress={load} />} /></Screen>;
+  if (!entries) return <Screen><Loading /></Screen>;
+  if (entries.length === 0) return <Screen><EmptyState icon="chart-line" title="No workout history yet" message="There are no saved workouts from the last month." /></Screen>;
 
-        if (response.data.success) {
-          setPerformanceData(response.data.monthlyProgress);
-        } else {
-          console.warn("⚠️ No progress data available");
-        }
-      } catch (error) {
-        console.error(
-          '❌ Error fetching performance data:',
-          error.response?.data || error.message
-        );
-      }
-    };
-
-    fetchPerformanceData();
-  }, []);
-
+  const labelEvery = Math.ceil(entries.length / MAX_LABELS);
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>📈 Performance Analytics</Text>
-
-      {performanceData.length > 0 ? (
+    <Screen>
+      <Card style={styles.chartCard}>
+        <Text style={[type.heading, styles.chartTitle]}>Calories burned, last month</Text>
         <LineChart
           data={{
-            labels: performanceData.map((entry) => entry.date),
-            datasets: [
-              {
-                data: performanceData.map((entry) => entry.value),
-              },
-            ],
+            labels: entries.map((entry, index) => (index % labelEvery === 0 ? entry.date : "")),
+            datasets: [{ data: entries.map((entry) => entry.value) }],
           }}
-          width={Dimensions.get('window').width - 20}
-          height={220}
+          width={width - 2 * (spacing.lg + 4)}
+          height={240}
+          fromZero
+          withVerticalLines={false}
           chartConfig={{
-            backgroundColor: '#3F51B5',
-            backgroundGradientFrom: '#5C6BC0',
-            backgroundGradientTo: '#7986CB',
+            backgroundGradientFrom: colors.surface,
+            backgroundGradientTo: colors.surface,
             decimalPlaces: 0,
-            color: (opacity = 1) => `rgba(255, 255, 255, ${opacity})`,
-            style: {
-              borderRadius: 16,
-            },
-          }}
-          bezier
-          style={{
-            marginVertical: 8,
-            borderRadius: 16,
+            color: () => colors.accent,
+            labelColor: () => colors.textMuted,
+            propsForBackgroundLines: { stroke: colors.border, strokeDasharray: "" },
+            propsForDots: { r: "4" },
           }}
         />
-      ) : (
-        <Text style={{ textAlign: "center", marginTop: 20, color: "#555" }}>
-          No performance data available.
-        </Text>
-      )}
-    </View>
+      </Card>
+    </Screen>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    backgroundColor: '#fff',
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 20,
-    textAlign: "center",
-    color: "#3F51B5"
-  },
+  chartCard: { paddingHorizontal: 0, overflow: "hidden" },
+  chartTitle: { paddingHorizontal: spacing.lg },
 });
 
 export default PerformanceAnalytics;

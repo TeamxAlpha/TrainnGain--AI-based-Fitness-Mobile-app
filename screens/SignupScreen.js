@@ -1,159 +1,70 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, Image, Alert, ScrollView, TextInput } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import axios from "axios";
+import { Alert, StyleSheet, Text, View } from "react-native";
+import api, { getErrorMessage } from "../services/api";
+import { Button, Choice, Field, Notice, Screen } from "../components/ui";
+import { colors, spacing, type } from "../theme";
+import { isBetween, isEmail } from "../utils/validation";
+
+const GENDERS = ["Male", "Female", "Other"].map((value) => ({ value, label: value }));
 
 const Signup = ({ navigation }) => {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [age, setAge] = useState("");
-  const [weight, setWeight] = useState("");
-  const [gender, setGender] = useState("");
-  const [password, setPassword] = useState("");
+  const [form, setForm] = useState({ name: "", email: "", password: "", age: "", weight: "", gender: "" });
+  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+  const field = (name) => ({
+    value: form[name],
+    error: errors[name],
+    onChangeText: (value) => setForm((current) => ({ ...current, [name]: value })),
+  });
 
   const handleSignup = async () => {
-    if (!name || !email || !password) {
-      Alert.alert("Error", "Please fill in all required fields.");
-      return;
-    }
+    // The server checks these limits too (backend/src/validation.js)
+    const found = {};
+    if (!form.name.trim()) found.name = "Enter your name.";
+    if (!isEmail(form.email)) found.email = "Enter a valid email address.";
+    if (form.password.length < 8) found.password = "Use at least 8 characters.";
+    if (!isBetween(form.age, 13, 120)) found.age = "Enter an age of 13 or over.";
+    if (!isBetween(form.weight, 20, 500)) found.weight = "Enter a weight from 20 to 500 kg.";
+    if (!form.gender) found.gender = "Choose one.";
+    setErrors(found);
+    if (Object.keys(found).length) return;
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      Alert.alert("Invalid Email", "Please enter a valid email address.");
-      return;
-    }
-
+    setLoading(true);
     try {
-      const response = await axios.post("http://192.168.100.114:5001/register", {
-        name,
-        email,
-        password,
-        age,
-        weight,
-        gender,
-      });
-
-      if (response.data.success) {
-        Alert.alert("Signup Successful", "You can now log in!");
-        navigation.replace("Login");
-      } else {
-        Alert.alert("Signup Failed", response.data.message);
-      }
+      await api.post("/auth/register", form);
+      Alert.alert("Account created", "You can now log in.");
+      navigation.replace("Login");
     } catch (error) {
-      console.error("Signup error:", error.response?.data || error.message);
-      Alert.alert("Error", "Something went wrong. Please try again.");
+      setErrors({ form: getErrorMessage(error) });
+      setLoading(false);
     }
   };
 
   return (
-    <>
-      <Ionicons
-        onPress={() => navigation.goBack()}
-        style={styles.backButton}
-        name="arrow-back-outline"
-        size={24}
-        color="black"
-      />
-
-      <ScrollView contentContainerStyle={styles.container}>
-        <Image source={require("../assets/logo.png")} style={styles.logo} />
-
-        <Text style={styles.header}>Sign Up</Text>
-
-        <TextInputStyled placeholder="Name" value={name} onChangeText={setName} />
-        <TextInputStyled placeholder="Email" value={email} onChangeText={(text) => setEmail(text.toLowerCase())} keyboardType="email-address" />
-        <TextInputStyled placeholder="Age" value={age} onChangeText={setAge} keyboardType="numeric" />
-        <TextInputStyled placeholder="Gender" value={gender} onChangeText={setGender} />
-        <TextInputStyled placeholder="Weight (kg)" value={weight} onChangeText={setWeight} keyboardType="numeric" />
-        <TextInputStyled placeholder="Password" value={password} onChangeText={setPassword} secureTextEntry />
-
-        <TouchableOpacity style={styles.button} onPress={handleSignup}>
-          <Text style={styles.buttonText}>Sign Up</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity onPress={() => navigation.navigate("Login")}>
-          <Text style={styles.signupText}>Already have an account? Log In!</Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </>
+    <Screen>
+      <View style={styles.header}>
+        <Text style={type.display} accessibilityRole="header">Create your account</Text>
+        <Text style={[type.body, { color: colors.textMuted }]}>Save your own plan and set goals.</Text>
+      </View>
+      <Field label="Name" {...field("name")} autoComplete="name" textContentType="name" />
+      <Field label="Email" {...field("email")} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="username" />
+      <Field label="Password" {...field("password")} placeholder="At least 8 characters" secureTextEntry autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" />
+      <View style={styles.pair}>
+        <View style={styles.flex}><Field label="Age" {...field("age")} keyboardType="number-pad" unit="years" /></View>
+        <View style={styles.flex}><Field label="Weight" {...field("weight")} keyboardType="decimal-pad" unit="kg" /></View>
+      </View>
+      <Choice label="Gender" options={GENDERS} value={form.gender} onChange={(gender) => setForm((current) => ({ ...current, gender }))} error={errors.gender} />
+      {errors.form ? <Notice>{errors.form}</Notice> : null}
+      <Button title="Create account" onPress={handleSignup} loading={loading} style={{ marginTop: spacing.sm }} />
+      <Button title="I already have an account" variant="secondary" onPress={() => navigation.replace("Login")} />
+    </Screen>
   );
 };
 
-// Reusable TextInput styled like Login page
-const TextInputStyled = ({ placeholder, value, onChangeText, secureTextEntry = false, keyboardType = "default" }) => (
-  <View style={{ width: "100%", marginBottom: 15 }}>
-    <TextInput
-      style={styles.input}
-      placeholder={placeholder}
-      value={value}
-      onChangeText={onChangeText}
-      secureTextEntry={secureTextEntry}
-      keyboardType={keyboardType}
-      autoCapitalize="none"
-    />
-  </View>
-);
-
 const styles = StyleSheet.create({
-  backButton: {
-    position: "absolute",
-    top: 40,
-    left: 20,
-    backgroundColor: "white",
-    borderRadius: 8,
-    padding: 3,
-    zIndex: 1,
-  },
-  container: {
-    flexGrow: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 20,
-    backgroundColor: "#F4F6FA",
-  },
-  logo: {
-    width: 200,
-    height: 200,
-    resizeMode: "contain",
-    marginBottom: 20,
-  },
-  header: {
-    fontSize: 26,
-    fontWeight: "bold",
-    marginBottom: 20,
-    color: "#3F51B5",
-  },
-  input: {
-    height: 50,
-    borderColor: "#ddd",
-    borderWidth: 1,
-    paddingLeft: 15,
-    borderRadius: 12,
-    backgroundColor: "#fff",
-    fontSize: 16,
-    width: "100%",
-    elevation: 2,
-  },
-  button: {
-    backgroundColor: "#3F51B5",
-    paddingVertical: 14,
-    borderRadius: 12,
-    marginBottom: 12,
-    alignItems: "center",
-    width: "100%",
-    elevation: 3,
-  },
-  buttonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  signupText: {
-    color: "#3F51B5",
-    marginTop: 20,
-    fontSize: 15,
-    fontWeight: "500",
-  },
+  flex: { flex: 1 },
+  header: { gap: spacing.xs, marginBottom: spacing.sm },
+  pair: { flexDirection: "row", gap: spacing.md },
 });
 
 export default Signup;

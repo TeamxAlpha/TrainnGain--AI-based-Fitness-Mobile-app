@@ -8,15 +8,36 @@
 
 ## Get Started
 
-install dev dependencies
+The project has two parts: the mobile app in this folder, and the server in `backend/`. You need Node.js 24 LTS, a MongoDB database, and the Expo Go app for Expo SDK 58 on your phone.
 
-### `npm install`
+### 1. Start the server
 
-## Then
+```
+cd backend
+npm install
+```
 
-Run The App
+Copy `backend/.env.example` to `backend/.env` and fill in the values. Never commit `.env`.
 
-### `npm start`
+```
+npm run migrate
+npm run dev
+```
+
+`npm run migrate` is only needed once, for a database created before the `backend/` folder existed.
+
+Run the server tests with `npm test`. They use a temporary database, which is downloaded the first time.
+
+### 2. Start the app
+
+In a second terminal, from the main folder:
+
+```
+npm install
+npm start
+```
+
+In development, the app finds the server on the computer running Expo, so your phone must be on the same Wi-Fi. For release builds, set `EXPO_PUBLIC_API_URL` (see `.env.example`).
 
 Runs your app in development mode.
 

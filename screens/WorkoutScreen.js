@@ -1,67 +1,60 @@
-import { useNavigation, useRoute } from '@react-navigation/native';
-import React from 'react';
-import { Image, ScrollView, TouchableOpacity, View, Text } from 'react-native'
-import { Ionicons } from '@expo/vector-icons';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useContext, useEffect } from 'react';
-import { AntDesign } from '@expo/vector-icons';
-import { FitnessItems } from '../Context';
+import React, { useContext } from "react";
+import { ImageBackground, ScrollView, StyleSheet, Text, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FitnessItems } from "../Context";
+import { Button, ExerciseImage } from "../components/ui";
+import { colors, radius, spacing, type } from "../theme";
+import { plural, sentenceCase } from "../utils/format";
 
-const WorkoutScreen = () => {
-  const route = useRoute();
-  const navigation = useNavigation();
+const WorkoutScreen = ({ navigation, route }) => {
+  const { name = "My plan", image, exercises } = route.params;
   const { completed, setCompleted } = useContext(FitnessItems);
+  const insets = useSafeAreaInsets();
 
-  useEffect(() => {
-  }, []);
+  const start = () => {
+    setCompleted([]);
+    navigation.navigate("Fit", { exercises });
+  };
 
   return (
-    <>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        style={{ backgroundColor: "white", marginTop: 20 }}
-      >
-        <Image
-          style={{ width: "100%", height: 200, borderBottomLeftRadius: 20, borderBottomRightRadius: 20, marginBottom: 20 }}
-          source={{ uri: route.params.image }}
-        />
-      
-        <Ionicons
-          onPress={() => navigation.goBack()}
-          style={{ position: 'absolute', top: 30, left: 20, backgroundColor: "white", borderRadius: 8, padding: 3 }}
-          name="arrow-back-outline"
-          size={24}
-          color="black"
-        />
+    <View style={styles.screen}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xl }}>
+        <ImageBackground source={image ? { uri: image } : require("../assets/StartWorkoutbg.jpg")} style={styles.hero}>
+          <LinearGradient colors={["rgba(11,13,16,0.55)", "rgba(11,13,16,0.1)", colors.background]} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
+          <Text style={type.display} accessibilityRole="header">{sentenceCase(name)}</Text>
+          <Text style={[type.body, styles.muted]}>{plural(exercises.length, "exercise")}</Text>
+        </ImageBackground>
 
-        {
-          route.params.exercises.map((item, index) => (
-            <TouchableOpacity style={{ marginVertical: 12, marginHorizontal: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }} key={index}>
-              <View style={{ flexDirection: "row", alignItems: "center", }}>
-                <Image style={{ width: 90, height: 90, }} source={{ uri: item.image }} />
-
-                <View style={{ marginLeft: 10 }}>
-                  <Text style={{ fontSize: 18, fontWeight: "bold" }}>{item.name}</Text>
-                  <Text style={{ marginTop: 4, fontSize: 16, color: "gray" }}>{item.sets}</Text>
-                </View>
-              </View>
-
-              {
-                completed.includes(item?.name) ? (<AntDesign name="checkcircle" size={24} color="#198f51" />) : null
-              }
-            </TouchableOpacity>
-          ))
-        }
+        {exercises.map((item, index) => (
+          <View key={`${item.id}-${index}`} style={styles.row}>
+            <ExerciseImage uri={item.image} style={styles.thumbnail} />
+            <View style={styles.flex}>
+              <Text style={[type.label, { fontSize: 16 }]}>{sentenceCase(item.name)}</Text>
+              <Text style={type.muted}>× {item.sets}</Text>
+            </View>
+            {completed.includes(item.name) ? (
+              <MaterialCommunityIcons name="check-circle" size={24} color={colors.success} accessibilityLabel="Completed" />
+            ) : null}
+          </View>
+        ))}
       </ScrollView>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+        <Button title="Start workout" icon="play" onPress={start} />
+      </View>
+    </View>
+  );
+};
 
-      <TouchableOpacity onPress={() => {
-        navigation.navigate("Fit", { exercises: route.params.exercises }) 
-        setCompleted([]);
-      }} style={{ backgroundColor: "#198f51", padding: 12, marginHorizontal: 15, marginVertical: 20, borderRadius: 50}}>
-        <Text style={{ textAlign: "center", color: "#fff", fontWeight: "bold", fontSize: 20 }}><MaterialCommunityIcons name="whistle" size={24} color="white" /> START</Text>
-      </TouchableOpacity>
-    </>
-  )
-}
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  screen: { flex: 1, backgroundColor: colors.background },
+  muted: { color: colors.textMuted },
+  hero: { height: 320, justifyContent: "flex-end", paddingHorizontal: spacing.lg + 4, paddingBottom: spacing.lg },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.lg, paddingHorizontal: spacing.lg + 4, paddingVertical: spacing.sm },
+  thumbnail: { width: 72, height: 72, borderRadius: radius.md },
+  footer: { paddingHorizontal: spacing.lg + 4, paddingTop: spacing.md },
+});
 
-export default WorkoutScreen
+export default WorkoutScreen;
