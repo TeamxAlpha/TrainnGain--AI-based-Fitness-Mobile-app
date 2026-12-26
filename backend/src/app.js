@@ -1,9 +1,12 @@
 const express = require("express");
 const helmet = require("helmet");
+const { TRUST_PROXY } = require("./config");
 const requireAuth = require("./middleware/requireAuth");
 const { notFound, errorHandler } = require("./middleware/errors");
 
 const app = express();
+// How many proxies the host puts in front of the server, so req.ip is the visitor
+app.set("trust proxy", TRUST_PROXY);
 app.use(helmet());
 app.use(express.json({ limit: "100kb" }));
 

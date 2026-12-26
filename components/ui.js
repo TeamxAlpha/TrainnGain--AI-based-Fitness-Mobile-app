@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -201,7 +201,21 @@ export const LoginPrompt = ({ navigation, message }) => (
   />
 );
 
-export const Loading = () => <ActivityIndicator color={colors.accent} size="large" style={styles.loading} accessibilityLabel="Loading" />;
+const SLOW_AFTER_MS = 5000;
+
+export const Loading = () => {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <View style={styles.loading}>
+      <ActivityIndicator color={colors.accent} size="large" accessibilityLabel="Loading" />
+      {slow ? <Text style={[type.muted, styles.center]}>Still loading. The first time can take up to a minute.</Text> : null}
+    </View>
+  );
+};
 
 /** Exercise pictures come from other websites, so an icon shows until one loads. */
 export const ExerciseImage = ({ uri, style, iconSize = 28 }) => {
@@ -284,7 +298,7 @@ const styles = StyleSheet.create({
   notice: { flexDirection: "row", gap: spacing.md, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surfaceRaised },
   empty: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, paddingVertical: spacing.xxl, paddingHorizontal: spacing.lg },
   promptButtons: { alignSelf: "stretch", gap: spacing.md, marginTop: spacing.md },
-  loading: { flexGrow: 1, paddingVertical: spacing.xxl * 2 },
+  loading: { flexGrow: 1, justifyContent: "center", gap: spacing.lg, paddingVertical: spacing.xxl * 2 },
   exerciseImage: { ...StyleSheet.absoluteFill, width: "100%", height: "100%", backgroundColor: "#FFFFFF", resizeMode: "contain" },
   hidden: { opacity: 0 },
   imageFallback: { backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center", overflow: "hidden" },

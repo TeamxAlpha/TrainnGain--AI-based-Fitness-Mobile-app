@@ -1,0 +1,20 @@
+# Hosting setup for the backend: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: train-and-gain-api
+    runtime: node
+    plan: free
+    region: singapore # closest to the database, which is in Mumbai
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false # entered in the Render dashboard, never stored here

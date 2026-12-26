@@ -153,10 +153,15 @@ test("workouts reject bad input and list the last year, newest first", async () 
   assert.deepEqual(data.map((w) => w.name), ["NOW", "FULL BODY"]);
 });
 
-// Keep last: it uses up the limit for this test run
-test("repeated login attempts are blocked", async () => {
+// Keep last: they use up the limits for this test run
+test("wrong passwords block that account only", async () => {
+  for (let i = 0; i < 10; i += 1) await login("victim@example.com").expect(401);
+  assert.match((await login(" Victim@example.com").expect(429)).body.message, /15 minutes/);
+  await login("other@example.com").expect(401);
+});
+
+test("too many attempts from one visitor are blocked", async () => {
   let response;
-  for (let i = 0; i < 31; i += 1) response = await login("nobody@example.com");
+  for (let i = 0; i < 31; i += 1) response = await login(`user${i}@example.com`);
   assert.equal(response.status, 429);
-  assert.match(response.body.message, /15 minutes/);
 });

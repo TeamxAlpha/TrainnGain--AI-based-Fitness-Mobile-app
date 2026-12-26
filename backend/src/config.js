@@ -2,7 +2,7 @@ const dns = require("dns");
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, "../.env"), quiet: true });
 
-const { MONGODB_URI, JWT_SECRET, PORT = "5001", DNS_SERVERS } = process.env;
+const { MONGODB_URI, JWT_SECRET, PORT = "5001", DNS_SERVERS, TRUST_PROXY = "0" } = process.env;
 
 if (!MONGODB_URI) {
   throw new Error("MONGODB_URI is not set. Copy backend/.env.example to backend/.env.");
@@ -15,4 +15,4 @@ if (!JWT_SECRET || JWT_SECRET.length < 32) {
 // fail with "querySrv ECONNREFUSED". Setting DNS_SERVERS works around that.
 if (DNS_SERVERS) dns.setServers(DNS_SERVERS.split(",").map((server) => server.trim()));
 
-module.exports = { MONGODB_URI, JWT_SECRET, PORT: Number(PORT) };
+module.exports = { MONGODB_URI, JWT_SECRET, PORT: Number(PORT), TRUST_PROXY: Number(TRUST_PROXY) };

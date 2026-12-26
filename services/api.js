@@ -13,7 +13,8 @@ const getBaseUrl = () => {
   return undefined;
 };
 
-const api = axios.create({ baseURL: getBaseUrl(), timeout: 15000 });
+// A sleeping server on a free hosting plan can take about a minute to answer.
+const api = axios.create({ baseURL: getBaseUrl(), timeout: 90000 });
 
 api.interceptors.request.use(async (config) => {
   const token = await getToken();
@@ -29,6 +30,9 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+/** Starts a sleeping server while the user is still on the first screen. */
+export const wakeServer = () => api.get("/health").catch(() => {});
 
 export const getErrorMessage = (error) =>
   error.response?.data?.message ||

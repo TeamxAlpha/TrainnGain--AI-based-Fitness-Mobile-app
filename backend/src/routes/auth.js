@@ -9,16 +9,22 @@ const schemas = require("../validation");
 
 const router = express.Router();
 
-// Slows down password guessing
-router.use(
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 30,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { success: false, message: "Too many attempts. Please try again in 15 minutes." },
-  })
-);
+const limitOptions = {
+  windowMs: 15 * 60 * 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: "Too many attempts. Please try again in 15 minutes." },
+};
+
+// Slows down password guessing: first per visitor, then per account, which also
+// covers guesses that come from many addresses.
+router.use(rateLimit({ ...limitOptions, limit: 30 }));
+const accountLimit = rateLimit({
+  ...limitOptions,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => String(req.body?.email).trim().toLowerCase(),
+});
 
 router.post("/register", asyncHandler(async (req, res) => {
   const { password, ...profile } = schemas.register.parse(req.body);
@@ -33,7 +39,7 @@ router.post("/register", asyncHandler(async (req, res) => {
   }
 }));
 
-router.post("/login", asyncHandler(async (req, res) => {
+router.post("/login", accountLimit, asyncHandler(async (req, res) => {
   const { email, password } = schemas.login.parse(req.body);
   const user = await User.findOne({ email }).select("+password");
   if (!user || !(await bcrypt.compare(password, user.password))) {
